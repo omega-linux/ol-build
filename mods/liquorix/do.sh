@@ -1,6 +1,16 @@
 #!/bin/bash
+# this specific mod is vibecoded slop be aware
+# Installs the Liquorix kernel (https://liquorix.net) from the damentz PPA and
+# makes it the only kernel in the image. The ISO stage picks it up through
+# /boot/live-kernel, and the installer copies the running kernel to the target.
 set -Eeuo pipefail
 export LC_ALL=C
+export DEBIAN_FRONTEND=noninteractive
+
+ppa=ppa:damentz/liquorix
+# 1 = also install linux-headers-liquorix-amd64 (needed to build DKMS modules,
+# but pulls in gcc and makes the image bigger). Set to 0 to skip it.
+install_headers=1
 
 log()  { printf '    custom-kernel: %s\n' "$*"; }
 warn() { printf '\e[1;33mWARN:\e[0m custom-kernel: %s\n' "$*" >&2; }
@@ -15,34 +25,42 @@ autoremovable() {
     apt-get -s autoremove | awk '$1 == "Remv" {sub(/:.*/, "", $2); print $2}' | sort -u
 }
 
+[[ $(dpkg --print-architecture) == amd64 ]] || die "Liquorix only ships amd64 kernels"
+
 tmp=$(mktemp -d)
 trap 'rm -rf "${tmp}"' EXIT
-
-shopt -s nullglob
-debs=(pkg/*.deb)
-[[ ${#debs[@]} -gt 0 ]] || die "no .deb files in ${MOD_DIR}/pkg"
-
-own_pkgs=()
-kver=""
-for deb in "${debs[@]}"; do
-    own_pkgs+=("$(dpkg-deb -f "${deb}" Package)")
-    v=$(dpkg-deb -c "${deb}" | awk '{print $6}' | sed -n 's|^\./boot/vmlinuz-||p')
-    if [[ -n ${v} ]]; then
-        [[ -z ${kver} ]] || die "more than one kernel image in pkg/ (${kver} and ${v})"
-        kver=${v}
-    fi
-done
-[[ -n ${kver} ]] || die "none of the packages in pkg/ contains /boot/vmlinuz-*"
-printf '%s\n' "${own_pkgs[@]}" | sort -u > "${tmp}/own"
-log "kernel version ${kver}"
 
 installed_pkgs > "${tmp}/before"
 apt-mark showauto | sort -u > "${tmp}/auto"
 autoremovable > "${tmp}/orphans-before"
 
-log "installing ${#debs[@]} package(s): ${own_pkgs[*]}"
-apt-get install -y --no-install-recommends "${debs[@]/#/./}"
-[[ -e /boot/vmlinuz-${kver} ]] || die "/boot/vmlinuz-${kver} missing after install"
+log "adding ${ppa}"
+apt-get install -y --no-install-recommends ca-certificates gnupg software-properties-common
+add-apt-repository -y "${ppa}"
+apt-get update
+
+candidate=$(apt-cache policy linux-image-liquorix-amd64 | awk '/Candidate:/ {print $2}')
+if [[ -z ${candidate} || ${candidate} == "(none)" ]]; then
+    die "the Liquorix PPA has no linux-image-liquorix-amd64 for this suite (${SUITE:-unknown}); check https://launchpad.net/~damentz/+archive/ubuntu/liquorix"
+fi
+log "installing Liquorix ${candidate}"
+
+pkgs=(linux-image-liquorix-amd64)
+if [[ ${install_headers} -eq 1 ]]; then
+    pkgs+=(linux-headers-liquorix-amd64)
+fi
+apt-get install -y --no-install-recommends "${pkgs[@]}"
+
+shopt -s nullglob
+images=(/boot/vmlinuz-*-liquorix-amd64)
+[[ ${#images[@]} -gt 0 ]] || die "no /boot/vmlinuz-*-liquorix-amd64 after installing ${pkgs[*]}"
+kver=$(printf '%s\n' "${images[@]##*/vmlinuz-}" | sort -V | tail -n1)
+[[ -d /lib/modules/${kver} ]] || die "/lib/modules/${kver} is missing after install"
+log "kernel version ${kver}"
+
+# every installed package that belongs to Liquorix (metapackages and versioned ones)
+{ installed_pkgs | grep -E 'liquorix' || true; } | sort -u > "${tmp}/own"
+[[ -s ${tmp}/own ]] || die "could not work out which installed packages are the Liquorix kernel"
 
 config=/boot/config-${kver}
 if [[ -f ${config} ]]; then

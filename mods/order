@@ -1,6 +1,6 @@
 #example
 base-x11 # recommend to keep thid
-#custom-kernel
+liquorix
 de
 tools
 fastfetch
