@@ -65,8 +65,8 @@ if [[ ${#optional[@]} -gt 0 ]]; then
     apt_install "${optional[@]}"
 fi
 
-mapfile -t unwanted < <(dpkg-query -W -f='${Package} ${db:Status-Status}\n' \
-    'ubiquity*' 'subiquity*' 'plymouth*' ubuntu-desktop-bootstrap 2>/dev/null \
+mapfile -t unwanted < <({ dpkg-query -W -f='${Package} ${db:Status-Status}\n' \
+    'ubiquity*' 'subiquity*' 'plymouth*' ubuntu-desktop-bootstrap 2>/dev/null || true; } \
     | awk '$2 == "installed" {print $1}')
 if [[ ${#unwanted[@]} -gt 0 ]]; then
     log "purging: ${unwanted[*]}"
