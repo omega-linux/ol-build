@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import codecs
 import configparser
 import os
 import pwd
@@ -326,6 +327,9 @@ class InstallerWindow(Gtk.Window):
         self.fw = firmware()
         self.required = backend.required_size()
         self.busy = False
+        self.log_timer = 0
+        self.log_offset = 0
+        self.log_decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         self.plan = {}
         self.history = []
         self.manual_layout = None
@@ -1138,7 +1142,64 @@ class InstallerWindow(Gtk.Window):
         box.pack_start(self.bar, False, False, 0)
         self.status = label("", "dim-label", xalign=0.5)
         box.pack_start(self.status, False, False, 0)
+
+        self.log_btn = Gtk.Button(label=_("Show details"))
+        self.log_btn.set_halign(Gtk.Align.CENTER)
+        self.log_btn.connect("clicked", self.on_toggle_log)
+        box.pack_start(self.log_btn, False, False, 6)
+        self.log_view = Gtk.TextView(editable=False, cursor_visible=False, monospace=True,
+                                     wrap_mode=Gtk.WrapMode.WORD_CHAR)
+        self.log_buf = self.log_view.get_buffer()
+        self.log_end = self.log_buf.create_mark("end", self.log_buf.get_end_iter(), False)
+        self.log_view.show()
+        self.log_scroll = scrolled(self.log_view, 190)
+        self.log_scroll.set_no_show_all(True)
+        box.pack_start(self.log_scroll, True, True, 0)
         self.add_page("progress", _("Installing %s") % self.cfg["name"], box)
+
+    def on_toggle_log(self, _b):
+        show = not self.log_scroll.get_visible()
+        self.log_scroll.set_visible(show)
+        self.log_btn.set_label(_("Hide details") if show else _("Show details"))
+
+    def enter_progress(self):
+        self.log_offset = 0
+        self.log_decoder.reset()
+        self.log_buf.set_text("")
+        if not self.log_timer:
+            self.log_timer = GLib.timeout_add(300, self.poll_log)
+
+    def poll_log(self):
+        try:
+            size = os.path.getsize(backend.LOG_PATH)
+            if size < self.log_offset:
+                self.log_offset = 0
+                self.log_decoder.reset()
+                self.log_buf.set_text("")
+            if size > self.log_offset:
+                with open(backend.LOG_PATH, "rb") as f:
+                    f.seek(self.log_offset)
+                    data = f.read(size - self.log_offset)
+                self.log_offset += len(data)
+                self.append_log(self.log_decoder.decode(data))
+        except OSError:
+            pass
+        if not self.busy:
+            self.log_timer = 0
+            return False
+        return True
+
+    def append_log(self, text):
+        if not text:
+            return
+        adj = self.log_scroll.get_vadjustment()
+        at_bottom = adj.get_value() + adj.get_page_size() >= adj.get_upper() - 24
+        self.log_buf.insert(self.log_buf.get_end_iter(), text)
+        extra = self.log_buf.get_line_count() - 3000
+        if extra > 0:
+            self.log_buf.delete(self.log_buf.get_start_iter(), self.log_buf.get_iter_at_line(extra))
+        if at_bottom:
+            self.log_view.scroll_to_mark(self.log_end, 0.0, False, 0.0, 0.0)
 
     def worker(self):
         def progress(frac):
