@@ -9,6 +9,7 @@ host_pkgs=(
     debootstrap ubuntu-keyring
     squashfs-tools xorriso mtools dosfstools
     grub-common grub-pc-bin grub-efi-amd64-bin grub-efi-ia32-bin
+    fonts-unifont
 )
 
 missing=()

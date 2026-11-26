@@ -44,12 +44,33 @@ echo "Ubuntu ${VERSION} Live \"${SUITE}\" - ${ARCH} ($(date -u +%Y%m%d))" \
     > "${IMAGE_DIR}/.disk/info"
 touch "${IMAGE_DIR}/ubuntu"   # marker file GRUB uses to find the medium
 
+# use a font because menu border would be just question marks
+font_dst="${IMAGE_DIR}/boot/grub/fonts/unicode.pf2"
+mkdir -p "${IMAGE_DIR}/boot/grub/fonts"
+font_src=""
+for f in /usr/share/grub/unicode.pf2 /usr/share/grub/fonts/unicode.pf2 /boot/grub/fonts/unicode.pf2; do
+    if [[ -f ${f} ]]; then font_src=${f}; break; fi
+done
+if [[ -n ${font_src} ]]; then
+    cp "${font_src}" "${font_dst}"
+else
+    unifont=$(find /usr/share/fonts -type f \( -name 'unifont*.otf' -o -name 'unifont*.ttf' \) 2>/dev/null | head -n1)
+    [[ -n ${unifont} ]] || die "no GRUB unicode font found on the host; run './do.sh deps' (installs fonts-unifont)"
+    log "generating GRUB font from ${unifont}"
+    grub-mkfont --output="${font_dst}" --size=16 "${unifont}"
+fi
+[[ -s ${font_dst} ]] || die "could not create ${font_dst}"
+
 cat > "${IMAGE_DIR}/boot/grub/grub.cfg" <<EOF
 search --no-floppy --set=root --file /ubuntu
 
 insmod all_video
-insmod gfxterm
-terminal_output gfxterm
+insmod font
+if loadfont /boot/grub/fonts/unicode.pf2; then
+    set gfxmode=auto
+    insmod gfxterm
+    terminal_output gfxterm
+fi
 
 set default=${GRUB_DEFAULT}
 set timeout=${GRUB_TIMEOUT}
