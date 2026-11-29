@@ -1,4 +1,4 @@
-apt install fastfetch -y
+apt-get install fastfetch -y
 mkdir /usr/fancy-stuff
 cp -rf olinuxlogo /usr/fancy-stuff/
 mkdir /root/.config
