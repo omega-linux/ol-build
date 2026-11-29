@@ -3,6 +3,7 @@ base-x11 # recommend to keep thid
 liquorix
 de
 tools
+firewall
 fastfetch
 ffox-deb
 theming
