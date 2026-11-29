@@ -25,5 +25,5 @@ IMAGE_DIR="${IMAGE_DIR:-${WORK_DIR}/image}"
 OUT_DIR="${OUT_DIR:-${ROOT_DIR}/out}"
 MODS_DIR="${MODS_DIR:-${ROOT_DIR}/mods}"
 
-REQUIRED_PACKAGES=(linux-image-generic initramfs-tools casper systemd-sysv udev kmod dbus sudo locales tzdata keyboard-configuration console-setup network-manager iproute2 iputils-ping ca-certificates curl network-manager systemd-resolved iw rfkill wpasupplicant wireless-regdb libnss-mdns avahi-daemon ubuntu-drivers-common libpam-systemd grub2-common grub-pc-bin grub-efi-amd64-bin grub-efi-ia32-bin grub-efi-amd64-signed shim-signed zram-config systemd-timesyncd)
-OPTIONAL_PACKAGES=(less nano bash-completion)
+REQUIRED_PACKAGES=(linux-firmware linux-image-generic initramfs-tools casper systemd-sysv udev kmod dbus sudo locales tzdata keyboard-configuration console-setup network-manager iproute2 iputils-ping ca-certificates curl network-manager systemd-resolved iw rfkill wpasupplicant wireless-regdb libnss-mdns avahi-daemon ubuntu-drivers-common libpam-systemd grub2-common grub-pc-bin grub-efi-amd64-bin grub-efi-ia32-bin grub-efi-amd64-signed shim-signed zram-config systemd-timesyncd vim nano)
+OPTIONAL_PACKAGES=(less bash-completion)
