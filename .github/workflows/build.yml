@@ -1,0 +1,63 @@
+name: Build OmegaLinux
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force || true
+          df -h / /mnt
+
+      - name: Build OmegaLinux
+        run: |
+          sudo env \
+            WORK_DIR=/mnt/omegalinux-work \
+            OUT_DIR="$GITHUB_WORKSPACE/out" \
+            ./do.sh
+
+      - name: Verify built ISO
+        working-directory: out
+        run: |
+          ls -lh
+          sha256sum -c ./*.iso.sha256
+
+      - name: Pack ISO and checksum into zip
+        run: |
+          cd out
+          zip -9 ../OL-Output.zip ./*.iso ./*.iso.sha256
+          cd ..
+          ls -lh OL-Output.zip
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OL-Output
+          path: OL-Output.zip
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Upload build log artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
