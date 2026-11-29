@@ -16,3 +16,6 @@ apt-get install gnome-disk-utility xscreensaver -y
 
 # nuke ts because we dont even need it like wtf
 apt-get autoremove xterm -y
+
+# install fonts
+apt-get install fonts-noto-core fonts-noto-color-emoji fonts-liberation -y
